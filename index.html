@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Panel de eventos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600&family=Fira+Code:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --fondo: #f1f5f9; --panel: #fff; --texto: #0f172a; --suave: #475569; --tenue: #94a3b8; --borde: #e2e8f0;
+    --acento: #1e40af; --acento2: #3b82f6; --acento-bg: #dbeafe; --ambar: #b45309; --ambar-bg: #fef3c7;
+    --rojo: #b91c1c; --rojo-bg: #fee2e2; --verde: #047857; --verde-bg: #d1fae5; --hover: #f8fafc; --abierta: #eff6ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fondo: #0b1120; --panel: #111827; --texto: #e2e8f0; --suave: #94a3b8; --tenue: #64748b; --borde: #1f2937;
+      --acento: #93c5fd; --acento2: #60a5fa; --acento-bg: #1e3a8a55; --ambar: #fbbf24; --ambar-bg: #78350f55;
+      --rojo: #fca5a5; --rojo-bg: #7f1d1d55; --verde: #6ee7b7; --verde-bg: #064e3b55; --hover: #1e293b; --abierta: #172554; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 13px/1.35 "Fira Sans", system-ui, sans-serif; background: var(--fondo); color: var(--texto);
+    display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+  .n { font-family: "Fira Code", ui-monospace, monospace; font-variant-numeric: tabular-nums; font-size: 12px; }
+  button, select, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--acento2); outline-offset: 1px; }
+
+  /* Barra superior: titulo, pestañas y actualizar en una sola linea */
+  header { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--borde); }
+  h1 { font-size: 14px; font-weight: 600; margin: 0; white-space: nowrap; }
+  nav { display: flex; gap: 2px; background: var(--fondo); padding: 2px; border-radius: 8px; overflow-x: auto; scrollbar-width: none; }
+  nav button { border: 0; background: none; padding: 5px 12px; border-radius: 6px; color: var(--suave); font-weight: 500; white-space: nowrap; transition: background .15s, color .15s; }
+  nav button:hover { color: var(--texto); }
+  nav button[aria-selected="true"] { background: var(--panel); color: var(--acento); box-shadow: 0 1px 2px #0002; }
+  .der { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+  #hora { color: var(--tenue); font-size: 12px; white-space: nowrap; }
+  .icono { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--borde); background: var(--panel); border-radius: 7px; color: var(--suave); }
+  .icono:hover { color: var(--acento); border-color: var(--acento2); }
+  .icono svg { width: 16px; height: 16px; }
+  .icono.girando svg { animation: giro .8s linear infinite; }
+  @keyframes giro { to { transform: rotate(360deg); } }
+
+  /* Filtros */
+  #filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; }
+  #filtros:empty { display: none; }
+  #totales { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 2px 10px 8px; color: var(--suave); }
+  #totales:empty { display: none; }
+  #totales b { color: var(--texto); }
+  .seg { display: flex; background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; padding: 2px; gap: 2px; }
+  .seg button { border: 0; background: none; padding: 4px 10px; border-radius: 6px; color: var(--suave); white-space: nowrap; transition: background .15s; }
+  .seg button:hover { background: var(--hover); }
+  .seg button[aria-pressed="true"] { background: var(--acento-bg); color: var(--acento); font-weight: 600; }
+  .seg small { display: block; font-size: 11px; font-weight: 400; color: var(--tenue); }
+  .seg button[aria-pressed="true"] small { color: var(--acento2); }
+  select, input[type="date"] { height: 30px; padding: 0 8px; background: var(--panel); border: 1px solid var(--borde); border-radius: 7px; max-width: 190px; }
+  .buscar { position: relative; flex: 1 1 160px; }
+  .buscar svg { position: absolute; left: 8px; top: 8px; width: 14px; height: 14px; color: var(--tenue); }
+  .buscar input { width: 100%; height: 30px; padding: 0 8px 0 28px; background: var(--panel); border: 1px solid var(--borde); border-radius: 7px; }
+
+  /* Tabla: ocupa el resto de la pantalla y es lo unico que desplaza */
+  #caja { flex: 1; min-height: 0; margin: 0 10px 8px; background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; overflow: auto; }
+  #caja:empty { display: none; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; }
+  th, td { padding: 5px 8px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--borde); }
+  th { position: sticky; top: 0; z-index: 2; background: var(--panel); color: var(--suave); font-weight: 500; font-size: 12px; cursor: pointer; user-select: none; }
+  th:hover { color: var(--acento); }
+  th .flecha { color: var(--acento2); }
+  .der-al { text-align: right; }
+  tbody tr.fila { transition: background .12s; }
+  tbody tr.fila:hover { background: var(--hover); }
+  tbody tr.fila.con { cursor: pointer; }
+  tbody tr.fila.abierta { background: var(--abierta); }
+  td.prim { font-weight: 500; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+  .chev { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; color: var(--tenue); transition: transform .15s; }
+  tr.abierta .chev { transform: rotate(90deg); color: var(--acento); }
+  tfoot td { position: sticky; bottom: 0; z-index: 2; background: var(--panel); font-weight: 600; border-top: 1px solid var(--borde); border-bottom: 0; }
+  .vacio { text-align: center; color: var(--tenue); padding: 24px; }
+
+  /* Detalle desplegado */
+  tr.det > td { background: var(--abierta); padding: 4px 10px 10px 26px; white-space: normal; }
+  .grilla { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 2px 0 6px; color: var(--suave); }
+  .grilla b { color: var(--texto); font-weight: 500; }
+  .mini { border-collapse: collapse; width: auto; min-width: min(100%, 420px); background: var(--panel); border-radius: 6px; overflow: hidden; }
+  .mini th, .mini td { position: static; padding: 3px 8px; font-size: 12px; border-bottom: 1px solid var(--borde); cursor: default; }
+  .titulo-det { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--tenue); margin: 6px 0 3px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { display: inline-flex; gap: 6px; align-items: baseline; padding: 2px 8px; border-radius: 999px; background: var(--panel); border: 1px solid var(--borde); font-size: 12px; }
+  .chip .n { color: var(--suave); font-size: 11px; }
+
+  .tag { display: inline-block; padding: 0 6px; border-radius: 5px; font-size: 11px; font-weight: 500; line-height: 18px; }
+  .t-rojo { color: var(--rojo); background: var(--rojo-bg); }
+  .t-verde { color: var(--verde); background: var(--verde-bg); }
+  .t-ambar { color: var(--ambar); background: var(--ambar-bg); }
+  .t-azul { color: var(--acento); background: var(--acento-bg); }
+  .rojo { color: var(--rojo); } .tenue { color: var(--tenue); }
+
+  #aviso { margin: 40px 16px; text-align: center; color: var(--suave); }
+
+  /* Proximos y Alergias: tarjetas por dia */
+  #tarjetas { flex: 1; min-height: 0; overflow: auto; padding: 0 10px 10px; }
+  #tarjetas:empty { display: none; }
+  .dia { font-size: 12px; font-weight: 600; color: var(--suave); margin: 10px 2px 6px; }
+  .dia::first-letter { text-transform: uppercase; }
+  .grupo { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+  .tarjeta { background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+  .tarjeta.alerta { border-color: var(--rojo); }
+  .tarjeta .arriba { display: flex; align-items: baseline; gap: 8px; }
+  .tarjeta .hora { font-family: "Fira Code", ui-monospace, monospace; font-size: 12px; color: var(--acento); }
+  .tarjeta .nombre { font-weight: 600; }
+  .tarjeta .linea { color: var(--suave); }
+  .tarjeta .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .alergia { color: var(--rojo); font-weight: 500; }
+  .pre { white-space: pre-wrap; }
+
+  #toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); background: var(--texto); color: var(--panel); padding: 8px 14px; border-radius: 8px; z-index: 10; max-width: calc(100% - 32px); }
+
+  /* Celular: menos columnas; lo demas esta en el detalle */
+  @media (max-width: 700px) {
+    header { flex-wrap: wrap; row-gap: 6px; }
+    nav { order: 3; width: 100%; }
+    nav button { flex: 1; padding: 6px 4px; }
+    .opt { display: none; }
+    td.prim { max-width: 150px; }
+    select { max-width: 48%; flex: 1; }
+    .seg { width: 100%; } .seg button { flex: 1; padding: 4px 4px; }
+    #caja { margin: 0 6px 6px; }
+    tr.det > td { padding: 4px 6px 8px; }
+    .mini { min-width: 0; width: 100%; }
+    .mini th, .mini td { white-space: normal; padding: 3px 4px; font-size: 11px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Eventos</h1>
+  <nav role="tablist" aria-label="Secciones">
+    <button role="tab" data-tab="proximos">Próximos</button>
+    <button role="tab" data-tab="eventos">Eventos</button>
+    <button role="tab" data-tab="produccion">Producción</button>
+    <button role="tab" data-tab="alergias">Alergias</button>
+  </nav>
+  <div class="der">
+    <span id="hora"></span>
+    <button id="actualizar" class="icono" type="button" aria-label="Actualizar datos" title="Actualizar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+    </button>
+  </div>
+</header>
+<div id="filtros"></div>
+<div id="totales" role="status" aria-live="polite" aria-label="Totales con los filtros actuales"></div>
+<div id="tarjetas"></div>
+<div id="caja"></div>
+<p id="aviso" hidden></p>
+
+<script>
+'use strict';
+// Direccion del servicio de Cloud Run: se completa al publicarlo.
+const API = 'https://bot-eventos-430411115020.us-central1.run.app/panel/datos';
+// Unica por panel: el origen marcosrivillo.github.io lo comparten varias paginas.
+const CLAVE = 'panel-eventos-token';
+
+// --- Token: llega en el link (#t=...) y queda guardado en este navegador. ---
+const guardar = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
+const leerGuardado = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const enLink = new URLSearchParams(location.hash.slice(1)).get('t');
+if (enLink) { guardar(CLAVE, enLink); history.replaceState(null, '', location.pathname); }
+let token = enLink || leerGuardado(CLAVE);
+
+// --- Formato ---
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const gs = (n) => Math.round(Number(n) || 0).toLocaleString('es-PY');
+const cant = (n) => Number(n || 0).toLocaleString('es-PY', { maximumFractionDigits: 3 });
+const hoy = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Asuncion' });
+const masDias = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const diaLargo = (iso) => iso ? new Date(iso + 'T12:00:00Z').toLocaleDateString('es-PY', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) : 'Sin fecha';
+const clave = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+const conAlergia = (e) => Boolean(String(e.alergias ?? '').trim()) && clave(e.alergias).trim() !== 'NINGUNA';
+const ESTADOS = ['PENDIENTE', 'CONFIRMADO', 'EN PREPARACION', 'ENTREGADO', 'CANCELADO'];
+const PAGOS = ['NO PAGADO', 'PARCIAL', 'PAGADO'];
+const tagEstado = (v) => `<span class="tag ${{ ENTREGADO: 't-verde', CANCELADO: 't-rojo', CONFIRMADO: 't-azul', 'EN PREPARACION': 't-azul' }[v] ?? 't-ambar'}">${esc(v || '?')}</span>`;
+const tagPago = (v) => `<span class="tag ${{ PAGADO: 't-verde', PARCIAL: 't-ambar' }[v] ?? 't-rojo'}">${esc(v || '?')}</span>`;
+const SVG_CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 6 6 6-6 6"/></svg>';
+const SVG_LUPA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>';
+
+// --- Estado de la pantalla ---
+let datos = null;
+let cargaActiva = 0;
+const filtro = { tab: 'proximos', estado: '', pago: '', empresa: '', desde: '', hasta: '', buscar: '', pDesde: hoy(), pHasta: masDias(hoy(), 7) };
+const abiertos = new Set();
+
+function tarjeta(e) {
+  return `<div class="tarjeta${conAlergia(e) ? ' alerta' : ''}">
+    <div class="arriba"><span class="hora">${esc(e.hora || '--:--')}</span><span class="nombre">${esc(e.nombre)}</span></div>
+    <div class="linea">${esc(e.empresa)}${e.personas ? ` · ${esc(e.personas)} personas` : ''} · ${esc(e.lugar)}</div>
+    <div class="tags">${tagEstado(e.estado)} ${tagPago(e.estadoPago)}${e.saldo ? ` <span class="tenue">saldo ${gs(e.saldo)}</span>` : ''}</div>
+    ${conAlergia(e) ? `<div class="alergia">⚠️ ${esc(e.alergias)}</div>` : ''}
+  </div>`;
+}
+
+function porDia(eventos) {
+  const grupos = new Map();
+  for (const e of eventos) grupos.set(e.fecha, [...(grupos.get(e.fecha) ?? []), e]);
+  return [...grupos].map(([dia, lista]) => `<div class="dia">${esc(diaLargo(dia))}</div><div class="grupo">${lista.map(tarjeta).join('')}</div>`).join('');
+}
+
+const ordenados = (lista) => [...lista].sort((a, b) => `${a.fecha} ${a.hora}`.localeCompare(`${b.fecha} ${b.hora}`));
+const proximos = () => ordenados(datos.eventos.filter((e) => e.estado !== 'CANCELADO' && e.fecha >= hoy()));
+
+function detalle(e) {
+  const filas = (lista, celdas) => lista.map((x) => `<tr>${celdas(x).map((c) => `<td>${c}</td>`).join('')}</tr>`).join('');
+  return `<div class="grilla">
+      <span>Contacto <b>${esc(e.contacto) || '—'}</b></span><span>Teléfono <b>${esc(e.telefono) || '—'}</b></span>
+      <span>RUC <b>${esc(e.ruc) || '—'}</b></span><span>Lugar <b>${esc(e.lugar)}</b></span>
+      <span>Vajilla <b>${esc(e.vajilla) || '—'}${e.vajillaDetalle ? ` — ${esc(e.vajillaDetalle)}` : ''}</b>${e.vajillaFoto ? ' <span class="tenue">(foto en el bot)</span>' : ''}</span>
+      <span>Cargó <b>${esc(e.cargadoPor)}</b> <span class="tenue">${esc(e.cargadoEn)}</span></span>
+    </div>
+    <div class="${conAlergia(e) ? 'alergia' : 'tenue'}">${conAlergia(e) ? '⚠️ Alergias: ' + esc(e.alergias) : 'Alergias: ninguna avisada'}</div>
+    ${e.informacion ? `<div class="titulo-det">Información</div><div class="pre">${esc(e.informacion)}</div>` : ''}
+    <div class="titulo-det">Productos</div>
+    <table class="mini"><thead><tr><th>Producto</th><th class="der-al">Cant.</th><th>Unidad</th><th class="der-al">Precio</th><th class="der-al">Subtotal</th><th>Notas</th></tr></thead>
+      <tbody>${filas(e.items, (i) => [esc(i.producto), `<span class="n">${cant(i.cantidad)}</span>`, esc(i.unidad), `<span class="n">${gs(i.precio)}</span>`, `<span class="n">${gs(i.subtotal)}</span>`, esc(i.notas)])}</tbody></table>
+    ${e.pagos.length ? `<div class="titulo-det">Cobros</div><table class="mini"><tbody>${filas(e.pagos, (p) => [esc(p.cargadoEn), `<span class="n">${gs(p.monto)}</span>`, esc(p.medio), p.conFoto ? '📷 comprobante' : esc(p.recibio ? 'recibió ' + p.recibio : ''), esc(p.cargadoPor)])}</tbody></table>` : ''}
+    ${e.historial.length ? `<div class="titulo-det">Historial</div><table class="mini"><tbody>${filas(e.historial, (h) => [esc(h.momento), esc(h.usuario), esc(h.campo), h.campo === 'alta' ? esc(h.despues) : `${esc(h.antes) || '—'} → ${esc(h.despues)}`])}</tbody></table>` : ''}`;
+}
+
+function filtrarEventos() {
+  const b = clave(filtro.buscar).trim();
+  return ordenados(datos.eventos.filter((e) => (!filtro.estado || e.estado === filtro.estado) && (!filtro.pago || e.estadoPago === filtro.pago)
+    && (!filtro.empresa || e.empresa === filtro.empresa) && (!filtro.desde || e.fecha >= filtro.desde) && (!filtro.hasta || e.fecha <= filtro.hasta)
+    && (!b || clave(`${e.nombre} ${e.empresa} ${e.id} ${e.contacto}`).includes(b))));
+}
+
+const opciones = (lista, actual, todos) => `<option value="">${todos}</option>` + lista.map((v) => `<option${v === actual ? ' selected' : ''}>${esc(v)}</option>`).join('');
+
+function dibujarFiltros() {
+  const f = document.getElementById('filtros');
+  if (!datos || filtro.tab === 'proximos' || filtro.tab === 'alergias') return (f.innerHTML = '');
+  if (filtro.tab === 'produccion') {
+    f.innerHTML = `<label>Desde <input type="date" data-f="pDesde" value="${filtro.pDesde}"></label><label>Hasta <input type="date" data-f="pHasta" value="${filtro.pHasta}"></label>`;
+    return;
+  }
+  const empresas = [...new Set(datos.eventos.map((e) => e.empresa).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  f.innerHTML = `<select data-f="estado" aria-label="Estado">${opciones(ESTADOS, filtro.estado, 'Todos los estados')}</select>
+    <select data-f="pago" aria-label="Pago">${opciones(PAGOS, filtro.pago, 'Todos los pagos')}</select>
+    <select data-f="empresa" aria-label="Empresa">${opciones(empresas, filtro.empresa, 'Todas las empresas')}</select>
+    <input type="date" data-f="desde" value="${filtro.desde}" aria-label="Desde"><input type="date" data-f="hasta" value="${filtro.hasta}" aria-label="Hasta">
+    <div class="buscar">${SVG_LUPA}<input type="search" data-f="buscar" value="${esc(filtro.buscar)}" placeholder="Buscar nombre, empresa, contacto" aria-label="Buscar"></div>`;
+}
+
+function dibujar() {
+  for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-selected', String(b.dataset.tab === filtro.tab));
+  const tarjetas = document.getElementById('tarjetas'), caja = document.getElementById('caja'), totales = document.getElementById('totales');
+  tarjetas.innerHTML = caja.innerHTML = totales.innerHTML = '';
+  if (!datos) return;
+  if (filtro.tab === 'proximos') {
+    tarjetas.innerHTML = porDia(proximos()) || '<p class="vacio">No hay eventos próximos.</p>';
+  } else if (filtro.tab === 'alergias') {
+    tarjetas.innerHTML = porDia(proximos().filter(conAlergia)) || '<p class="vacio">Ningún evento próximo con alergias.</p>';
+  } else if (filtro.tab === 'produccion') {
+    dibujarProduccion(caja, totales);
+  } else {
+    const lista = filtrarEventos();
+    const suma = (k) => lista.filter((e) => e.estado !== 'CANCELADO').reduce((s, e) => s + (Number(e[k]) || 0), 0);
+    totales.innerHTML = `<span>${lista.length} eventos</span><span>Costo <b class="n">${gs(suma('costo'))}</b></span><span>Cobrado <b class="n">${gs(suma('pagado'))}</b></span><span>Saldo <b class="n">${gs(suma('saldo'))}</b></span>`;
+    caja.innerHTML = `<table><thead><tr><th>Fecha</th><th>Evento</th><th class="opt">Empresa</th><th class="opt der-al">Personas</th><th>Estado</th><th>Pago</th><th class="der-al opt">Costo</th><th class="der-al">Saldo</th></tr></thead><tbody>${
+      lista.map((e) => `<tr class="fila con${abiertos.has(e.id) ? ' abierta' : ''}" data-id="${esc(e.id)}" tabindex="0" aria-expanded="${abiertos.has(e.id)}">
+        <td class="n">${esc(e.dia)} ${esc(e.hora)}</td><td class="prim">${SVG_CHEV}${conAlergia(e) ? '⚠️ ' : ''}${esc(e.nombre)}</td><td class="opt">${esc(e.empresa)}</td>
+        <td class="opt der-al n">${esc(e.personas)}</td><td>${tagEstado(e.estado)}</td><td>${tagPago(e.estadoPago)}</td>
+        <td class="der-al n opt">${gs(e.costo)}</td><td class="der-al n">${gs(e.saldo)}</td></tr>${abiertos.has(e.id) ? `<tr class="det"><td colspan="8">${detalle(e)}</td></tr>` : ''}`).join('')
+      || '<tr><td colspan="8" class="vacio">No hay eventos con esos filtros.</td></tr>'}</tbody></table>`;
+  }
+}
+
+// Lo que hay que cocinar: suma por producto y unidad en el rango, sin cancelados.
+function dibujarProduccion(caja, totales) {
+  const enRango = datos.eventos.filter((e) => e.estado !== 'CANCELADO' && (!filtro.pDesde || e.fecha >= filtro.pDesde) && (!filtro.pHasta || e.fecha <= filtro.pHasta));
+  const suma = new Map();
+  for (const e of enRango) for (const i of e.items) {
+    const k = `${i.producto}|${i.unidad}`;
+    const fila = suma.get(k) ?? { producto: i.producto, unidad: i.unidad, cantidad: 0, eventos: [] };
+    fila.cantidad += Number(i.cantidad) || 0;
+    fila.eventos.push(`${e.dia} ${e.nombre} (${cant(i.cantidad)})`);
+    suma.set(k, fila);
+  }
+  const filas = [...suma.values()].sort((a, b) => a.producto.localeCompare(b.producto, 'es'));
+  totales.innerHTML = `<span>${enRango.length} eventos · ${filas.length} productos</span>`;
+  caja.innerHTML = `<table><thead><tr><th>Producto</th><th class="der-al">Cantidad</th><th>Unidad</th><th class="opt">Eventos</th></tr></thead><tbody>${
+    filas.map((f) => `<tr class="fila"><td class="prim">${esc(f.producto)}</td><td class="der-al n">${cant(f.cantidad)}</td><td>${esc(f.unidad)}</td><td class="opt tenue" style="white-space:normal">${esc(f.eventos.join(' · '))}</td></tr>`).join('')
+    || '<tr><td colspan="4" class="vacio">No hay productos en ese rango.</td></tr>'}</tbody></table>`;
+}
+
+// --- Eventos de la pantalla: un listener por contenedor ---
+document.querySelector('nav').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-tab]');
+  if (!b) return;
+  filtro.tab = b.dataset.tab;
+  dibujarFiltros();
+  dibujar();
+});
+document.getElementById('filtros').addEventListener('input', (e) => {
+  const k = e.target.dataset.f;
+  if (!k) return;
+  filtro[k] = e.target.value;
+  dibujar();
+});
+function alternar(tr) {
+  const id = tr.dataset.id;
+  abiertos.has(id) ? abiertos.delete(id) : abiertos.add(id);
+  dibujar();
+}
+document.getElementById('caja').addEventListener('click', (e) => { const tr = e.target.closest('tr.fila.con'); if (tr) alternar(tr); });
+document.getElementById('caja').addEventListener('keydown', (e) => {
+  const tr = e.target.closest?.('tr.fila.con');
+  if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); alternar(tr); }
+});
+
+// --- Datos ---
+function avisar(texto) { const a = document.getElementById('aviso'); a.textContent = texto; a.hidden = !texto; }
+async function cargar({ actualizar = false } = {}) {
+  if (!token) return avisar('Pedí un link nuevo al bot con /panel.');
+  const solicitud = ++cargaActiva;
+  const boton = document.getElementById('actualizar');
+  boton.disabled = true; boton.classList.add('girando');
+  try {
+    const r = await fetch(API + (actualizar ? '?actualizar=1' : ''), { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
+    if (solicitud !== cargaActiva) return;
+    if (r.status === 401) {
+      guardar(CLAVE, null); token = null; datos = null;
+      dibujarFiltros(); dibujar();
+      return avisar('Pedí un link nuevo al bot con /panel.');
+    }
+    if (!r.ok) throw new Error(r.status);
+    const nuevos = await r.json();
+    if (solicitud !== cargaActiva) return;
+    datos = nuevos;
+    avisar('');
+    document.getElementById('hora').textContent = new Date(datos.actualizado).toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit' });
+    if (!document.activeElement?.closest?.('#filtros')) dibujarFiltros();
+    dibujar();
+  } catch {
+    if (solicitud !== cargaActiva) return;
+    avisar(datos ? '' : 'No se pudieron traer los datos. Probá actualizar en un rato.');
+    if (datos) document.getElementById('hora').textContent += ' · sin conexión';
+  } finally { if (solicitud === cargaActiva) { boton.disabled = false; boton.classList.remove('girando'); } }
+}
+document.getElementById('actualizar').addEventListener('click', () => cargar({ actualizar: true }));
+setInterval(() => { if (!document.hidden) cargar(); }, 120000);
+dibujar();
+cargar();
+</script>
+</body>
+</html>
